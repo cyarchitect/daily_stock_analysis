@@ -4,6 +4,23 @@ This document compiles common issues encountered by users and their solutions.
 
 ---
 
+## Source Installation
+
+### Windows dependency installation fails on long paths
+
+If `pip install -r requirements.txt` raises `OSError: [Errno 2]` for a file under `.venv\Lib\site-packages\litellm\` and mentions Windows long-path support, the full install path may exceed the Windows path-length limit.
+
+Clone or extract a fresh copy of the project into a short, writable directory such as `C:\dsa`. From that directory, use PowerShell to create a new virtual environment and reinstall the dependencies.
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+```
+
+See [Microsoft Learn](https://learn.microsoft.com/windows/win32/fileio/maximum-file-path-limitation) for Windows long-path requirements.
+
+---
+
 ## Data Related
 
 ### Q1: US stock codes (e.g., AMD, AAPL) show incorrect prices during analysis?
@@ -103,6 +120,7 @@ This document compiles common issues encountered by users and their solutions.
    - To persist WebUI-saved config, point `ENV_FILE` at a writable data-volume file such as `/app/data/runtime.env`; do not bind-mount the host `.env` as a single file over `/app/.env`
    - Saving `SCHEDULE_ENABLED`, `SCHEDULE_TIME`, or `SCHEDULE_TIMES` starts, stops, or rebuilds the runtime scheduler in long-running WebUI/API/Desktop processes; restarting a `--serve-only` or Desktop process restores enabled daily jobs without immediately running an analysis at startup
    - `SCHEDULE_RUN_IMMEDIATELY` and `RUN_IMMEDIATELY` remain startup/one-shot settings; saving them does not immediately trigger an analysis run
+   - `SCHEDULE_STARTUP_DEDUP` controls the daily dedup of the CLI scheduler startup-immediate run (the startup catch-up run is skipped when a successful full analysis is already recorded for today; see the configuration table in `docs/full-guide_EN.md`); it is likewise a startup-time setting
 3. **Manual `.env` edits in Docker**: Restart the container after changes
    ```bash
    docker-compose down && docker-compose up -d
@@ -230,8 +248,8 @@ First confirm whether `LITELLM_CONFIG` or `LLM_CHANNELS` is active, because eith
 # No need to configure GEMINI_API_KEY
 OPENAI_API_KEY=sk-xxxxxxxx
 OPENAI_BASE_URL=https://api.deepseek.com
-OPENAI_MODEL=deepseek-v4-flash
-# deepseek-chat / deepseek-reasoner remain compatible, but DeepSeek marks them deprecated after 2026/07/24
+OPENAI_MODEL=deepseek-flash
+# deepseek-chat / deepseek-reasoner remain compatible, but DeepSeek marks them deprecated after 2026/07/24; deepseek-v4-flash is a temporary legacy alias
 ```
 
 Supported model services:
@@ -376,6 +394,20 @@ python main.py --market-only
 **Cause**: Earlier versions used regex matching for statistics, may not match actual recommendations.
 
 **Solution**: Fixed in latest version, AI model now directly outputs `decision_type` field for accurate statistics.
+
+---
+
+### Q18: Why didn't GitHub Actions run automatically on schedule in my fork, and how do I keep it updated?
+
+**Causes**:
+1. GitHub disables scheduled workflows on newly forked repositories until you manually enable them in the `Actions` tab.
+2. GitHub automatically pauses `schedule` triggers in any repository with **no repository activity for 60 days**.
+3. Local edits to `.github/workflows/*.yml` can block `Sync fork`.
+
+**Solution**:
+1. Click `Sync fork` -> `Update branch` on your GitHub repository page regularly (prefer configuring everything via `Secrets and variables` instead of editing workflow files).
+2. Re-enable the workflow under `Actions -> 每日股票分析 -> Enable workflow` if it was paused after 60 days of inactivity.
+3. For local runs, execute `python main.py --doctor` for an offline, redacted diagnostic summary of your config, LLM readiness, notifications, and storage permissions.
 
 ---
 
